@@ -1,0 +1,445 @@
+
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>과목있쌤?</title>
+<style>
+:root{
+  --sky:#dff4ff;--sky2:#bce8ff;--purple:#e9ddff;--purple2:#cdb8ff;
+  --ink:#3d4264;--green:#b9f0cf;--red:#ffb8c2;--white:#fff;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;
+  color:var(--ink);background:linear-gradient(135deg,var(--sky),#f6edff 60%,#fff4fa);
+  display:flex;justify-content:center;align-items:center;padding:18px;
+}
+button{font:inherit;cursor:pointer;border:0}
+.app{width:min(900px,100%);background:#ffffffd9;border:3px solid white;border-radius:28px;
+  box-shadow:0 16px 45px #8197bd30;padding:clamp(18px,4vw,34px);text-align:center}
+h1{font-size:clamp(2.5rem,8vw,4.6rem);margin:8px 0;color:#7863b7;letter-spacing:-2px}
+.subtitle{font-size:1.05rem;color:#777b9c;margin:0 0 22px}
+.logo{font-size:3rem}
+.primary,.secondary{border-radius:999px;padding:13px 28px;font-weight:800;transition:.2s;box-shadow:0 5px 0 #00000012}
+.primary{background:linear-gradient(90deg,#a9ddff,#cdb8ff);color:#41466d}
+.secondary{background:#f0eaff;color:#675a98}
+.primary:hover,.secondary:hover{transform:translateY(-2px);filter:brightness(1.03)}
+.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.hidden{display:none!important}
+.rules{background:#f6f2ff;border-radius:18px;padding:16px 20px;text-align:left;line-height:1.8;margin:18px auto;max-width:600px}
+.hud{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.pill{background:#f2efff;border:2px solid white;border-radius:999px;padding:9px 14px;font-weight:800}
+.pill.time{background:#e8f7ff}
+.progress{font-size:.95rem;color:#777b9c;margin:4px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{min-height:108px;position:relative;border-radius:18px;background:transparent;perspective:700px}
+.card button{width:100%;height:100%;min-height:108px;border-radius:18px;background:linear-gradient(145deg,#b9e7ff,#d9caff);
+  color:#fff;font-size:2rem;font-weight:900;box-shadow:0 5px 0 #a7b6df70;transition:transform .22s,background .2s}
+.card button:before{content:"?";display:block}
+.card.revealed button{background:white;color:#515678;border:3px solid #b8dfff;font-size:clamp(.9rem,2.6vw,1.15rem);padding:8px;box-shadow:0 4px 0 #dce7f5}
+.card.revealed button:before{content:none}
+.card.matched button{border:3px solid #54c987;background:#edfff4;color:#286b48;box-shadow:0 4px 0 #b8e9cb}
+.card.wrong button{border:3px solid #ff7189;background:#fff0f2}
+.card button:disabled{cursor:default}
+.shake{animation:shake .32s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.note{min-height:30px;margin:15px 0 0;font-weight:800;color:#7665ad}
+.end-emoji{font-size:4rem}
+.end-title{font-size:2.1rem;color:#7863b7;margin:5px}
+.small{font-size:.9rem;color:#8588a5}
+@media(max-width:560px){
+ .app{padding:18px 12px;border-radius:22px}
+ .grid{gap:8px}
+ .card,.card button{min-height:88px}
+ .card button{border-radius:14px}
+ .hud{justify-content:center}
+ .pill{font-size:.9rem;padding:8px 11px}
+}
+@media(max-width:360px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.card,.card button{min-height:76px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <section id="home">
+    <div class="logo">🏫 ✨</div>
+    <h1>과목있쌤?</h1>
+    <p class="subtitle">우리 학교 선생님과 담당 과목을 찾아 짝을 맞춰 봐!</p>
+    <div class="rules">
+      <b>🎮 게임 방법</b><br>
+      ① 카드 16장 중 두 장을 차례로 눌러 뒤집어요.<br>
+      ② 선생님 이름과 담당 과목이 맞으면 초록색 테두리로 남아요.<br>
+      ③ 틀려도 기회는 무제한이에요. 카드는 다시 뒤집혀요.<br>
+      ④ 총 2라운드! 1라운드는 1분, 2라운드는 30초 안에 성공해 봐요.<br>
+      ⑤ 한 라운드에는 같은 과목 카드가 중복으로 나오지 않아요. 첫 카드를 뒤집는 순간 타이머가 시작돼요.
+      <p class="small">각 라운드에는 서로 다른 과목을 담당하는 선생님 8명이 무작위로 등장해요.</p>
+    </div>
+    <div class="actions">
+      <button class="primary" id="startBtn">START ▶</button>
+      <button class="secondary" id="rulesBtn">게임 규칙 보기</button>
+    </div>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="hud">
+      <div class="pill" id="roundLabel">ROUND 1 / 2</div>
+      <div class="pill time" id="timer">⏱ 02:00</div>
+      <div class="pill" id="remaining">남은 짝 8</div>
+    </div>
+    <p class="progress" id="roundHint">선생님 카드 1장 + 과목 카드 1장을 골라 주세요!</p>
+    <div class="grid" id="grid"></div>
+    <p class="note" id="note" aria-live="polite">행운을 빌어요! 🍀</p>
+  </section>
+
+  <section id="intermission" class="hidden">
+    <div class="end-emoji">🌟</div>
+    <h2 class="end-title">1라운드 성공!</h2>
+    <p>정말 잘했어요! 이제 더 짧은 시간에 도전해 봐요.</p>
+    <div class="rules">
+      <b>🚀 다음은 ROUND 2</b><br>
+      제한시간은 <b>30초</b>예요.<br>
+      시작 버튼을 누른 뒤 첫 카드를 뒤집으면 타이머가 시작돼요.
+    </div>
+    <div class="actions">
+      <button class="primary" id="round2Btn">2라운드 시작 ▶</button>
+    </div>
+  </section>
+
+  <section id="end" class="hidden">
+    <div class="end-emoji" id="endEmoji">🎉</div>
+    <h2 class="end-title" id="endTitle">정말 잘했어요!</h2>
+    <p id="endMessage">모든 짝을 맞혔어요.</p>
+    <div class="rules" id="stats"></div>
+    <div class="actions">
+      <button class="primary" id="againBtn">다시 도전하기 ↻</button>
+      <button class="secondary" id="homeBtn">처음 화면으로</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// 선생님과 과목은 이 목록에서 자유롭게 수정할 수 있어요.
+const teachers = [
+  {name:"정수웅 선생님", subject:"사회·역사"},
+  {name:"유현우 선생님", subject:"기술"},
+  {name:"신엘라 선생님", subject:"영어"},
+  {name:"김나현 선생님", subject:"과학"},
+  {name:"홍효빈 선생님", subject:"과학"},
+  {name:"육지민 선생님", subject:"체육"},
+  {name:"안혜선 선생님", subject:"국어"},
+  {name:"정현경 선생님", subject:"수학"},
+  {name:"조지은 선생님", subject:"도덕"},
+  {name:"한영미 선생님", subject:"음악"},
+  {name:"남명주 선생님", subject:"미술"},
+  {name:"정보미 선생님", subject:"역사"},
+  {name:"심미영 선생님", subject:"수학"},
+  {name:"홍혜지 선생님", subject:"사회"},
+  {name:"문수정 선생님", subject:"수학"},
+  {name:"문정원 선생님", subject:"음악"},
+  {name:"최혜원 선생님", subject:"과학"},
+  {name:"김건수 선생님", subject:"기술"},
+  {name:"조지호 선생님", subject:"가정"},
+  {name:"강남이 선생님", subject:"국어"}
+];
+
+const $ = id => document.getElementById(id);
+
+let round=1, remaining=8, secondsLeft=60, timerId=null;
+let selected=[], locked=false, totalElapsed=0, roundStartedAt=0, roundElapsed=[];
+let roundCards=[], matchedCount=0, gameFinished=false, timerStarted=false;
+
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function show(section){
+  ["home","game","intermission","end"].forEach(id=>{
+    $(id).classList.toggle("hidden",id!==section);
+  });
+}
+
+function startGame(){
+  round=1;
+  totalElapsed=0;
+  roundElapsed=[];
+  gameFinished=false;
+  show("game");
+  startRound();
+}
+
+function startRound(){
+  clearInterval(timerId);
+
+  remaining=8;
+  matchedCount=0;
+  selected=[];
+  locked=false;
+
+  secondsLeft=round===1?60:30;
+  roundStartedAt=0;
+  timerStarted=false;
+
+  // 같은 과목을 담당하는 선생님 중 한 명만 선택해요.
+  const bySubject = new Map();
+
+  shuffle(teachers).forEach(t=>{
+    if(!bySubject.has(t.subject)){
+      bySubject.set(t.subject,t);
+    }
+  });
+
+  const chosen=shuffle([...bySubject.values()]).slice(0,8);
+
+  if(chosen.length<8){
+    finishGame(false,"서로 다른 과목이 8개 이상 필요해요. 선생님 과목 목록을 확인해 주세요.");
+    return;
+  }
+
+  // 각 라운드에는 과목이 중복되지 않도록 선생님을 먼저 골랐어요.
+  const cards=[];
+
+  chosen.forEach((t,i)=>{
+    cards.push({
+      type:"teacher",
+      label:t.name,
+      pair:i,
+      subject:t.subject
+    });
+
+    cards.push({
+      type:"subject",
+      label:t.subject,
+      pair:i,
+      subject:t.subject
+    });
+  });
+
+  roundCards=shuffle(cards);
+
+  $("roundLabel").textContent=`ROUND ${round} / 2`;
+
+  $("roundHint").textContent=
+    round===1
+    ?"1라운드! 1분 안에 8쌍을 찾아요."
+    :"2라운드! 이번에는 30초 안에 도전해요!";
+
+  $("note").textContent="선생님 카드와 과목 카드를 하나씩 골라 주세요! 🍀";
+
+  renderCards();
+  updateHud();
+
+  $("timer").textContent=
+    `⏱ ${round===1?"01:00":"00:30"} · 첫 카드부터 시작`;
+}
+
+function renderCards(){
+  const grid=$("grid");
+  grid.innerHTML="";
+
+  roundCards.forEach((card,index)=>{
+    const wrap=document.createElement("div");
+    wrap.className="card";
+    wrap.dataset.index=index;
+
+    const btn=document.createElement("button");
+    btn.type="button";
+    btn.setAttribute("aria-label","카드 뒤집기");
+
+    btn.addEventListener("click",()=>{
+      flip(index,wrap,btn);
+    });
+
+    wrap.appendChild(btn);
+    grid.appendChild(wrap);
+  });
+}
+
+function flip(index,wrap,btn){
+  const card=roundCards[index];
+
+  if(locked||card.matched||card.revealed)return;
+
+  // 첫 카드를 뒤집는 순간 타이머 시작
+  if(!timerStarted){
+    timerStarted=true;
+    roundStartedAt=Date.now();
+    timerId=setInterval(tick,1000);
+    $("note").textContent="타이머 시작! 집중해서 짝을 찾아요 ⏱️";
+  }
+
+  card.revealed=true;
+  wrap.classList.add("revealed");
+  btn.textContent=card.label;
+
+  selected.push({index,card,wrap,btn});
+
+  if(selected.length===2){
+    checkPair();
+  }
+}
+
+function checkPair(){
+  locked=true;
+
+  const [a,b]=selected;
+
+  // 선생님 카드와 해당 과목 카드가 맞는지 확인
+  const correct=
+    a.card.type!==b.card.type &&
+    a.card.pair===b.card.pair;
+
+  if(correct){
+    [a,b].forEach(x=>{
+      x.card.matched=true;
+      x.wrap.classList.add("matched");
+      x.btn.disabled=true;
+    });
+
+    matchedCount++;
+    remaining=8-matchedCount;
+
+    $("note").textContent="정답이에요! 찰떡궁합 💚";
+
+    selected=[];
+    locked=false;
+
+    updateHud();
+
+    if(matchedCount===8){
+      setTimeout(completeRound,650);
+    }
+
+  }else{
+    [a,b].forEach(x=>{
+      x.wrap.classList.add("wrong");
+    });
+
+    $("note").textContent=
+      "앗, 괜찮아요! 기회는 무제한이니 다시 도전해 봐요! 💗";
+
+    $("game").classList.remove("shake");
+    void $("game").offsetWidth;
+    $("game").classList.add("shake");
+
+    updateHud();
+
+    setTimeout(()=>{
+      [a,b].forEach(x=>{
+        x.card.revealed=false;
+        x.wrap.classList.remove("revealed","wrong");
+        x.btn.textContent="";
+      });
+
+      selected=[];
+      locked=false;
+    },650);
+  }
+}
+
+function updateHud(){
+  $("remaining").textContent=`남은 짝 ${remaining}`;
+
+  $("timer").textContent=
+    `⏱ ${String(Math.floor(secondsLeft/60)).padStart(2,"0")}:${String(secondsLeft%60).padStart(2,"0")}`;
+}
+
+function tick(){
+  if(gameFinished||!timerStarted)return;
+
+  secondsLeft--;
+  updateHud();
+
+  if(secondsLeft<=0){
+    clearInterval(timerId);
+    finishGame(false,"시간이 다 됐어요! 다시 도전해 봐요.");
+  }
+}
+
+function completeRound(){
+  clearInterval(timerId);
+
+  const elapsed=timerStarted
+    ?Math.round((Date.now()-roundStartedAt)/1000)
+    :0;
+
+  roundElapsed.push(elapsed);
+  totalElapsed+=elapsed;
+
+  if(round===1){
+    round=2;
+    show("intermission");
+  }else{
+    finishGame(true,"두 라운드의 모든 짝을 찾았어요!");
+  }
+}
+
+function formatTime(sec){
+  return `${Math.floor(sec/60)}분 ${sec%60}초`;
+}
+
+function finishGame(win,message){
+  if(gameFinished)return;
+
+  gameFinished=true;
+  clearInterval(timerId);
+
+  if(timerStarted&&roundStartedAt&&roundElapsed.length<round){
+    const e=Math.max(
+      0,
+      Math.round((Date.now()-roundStartedAt)/1000)
+    );
+
+    totalElapsed+=e;
+    roundElapsed.push(e);
+  }
+
+  show("end");
+
+  $("endEmoji").textContent=win?"🎉🏆":"🌷";
+  $("endTitle").textContent=
+    win?"정말 잘했어요!":"아쉽지만 괜찮아요!";
+
+  $("endMessage").textContent=message;
+
+  const lines=roundElapsed
+    .map((t,i)=>`ROUND ${i+1}: ${formatTime(t)}`)
+    .join("<br>");
+
+  $("stats").innerHTML=`
+    <b>기록</b><br>
+    ${lines||"완료한 라운드 기록 없음"}
+    <hr style="border:0;border-top:1px solid #ddd;margin:10px 0">
+    <b>총 걸린 시간: ${formatTime(totalElapsed)}</b>
+  `;
+}
+
+// 버튼 이벤트
+$("startBtn").addEventListener("click",startGame);
+
+$("rulesBtn").addEventListener("click",()=>{
+  alert(
+    "카드 두 장을 차례로 눌러 선생님과 과목을 맞춰요. 틀려도 기회는 무제한이에요. 한 라운드에는 과목이 겹치지 않아요. 1라운드는 1분, 2라운드는 30초이며 첫 카드를 뒤집으면 타이머가 시작돼요."
+  );
+});
+
+$("round2Btn").addEventListener("click",()=>{
+  show("game");
+  startRound();
+});
+
+$("againBtn").addEventListener("click",startGame);
+
+$("homeBtn").addEventListener("click",()=>{
+  clearInterval(timerId);
+  gameFinished=false;
+  show("home");
+});
+</script>
+</body>
+</html>
